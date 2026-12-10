@@ -11,12 +11,16 @@ var _wrap360 = func(deg) {
 	}
 	return d;
 };
+
 var _resolveHoldFixLatLon = func(ident) {
 	if (ident == nil or ident == "") {
 		return nil;
 	}
 
-	var fpc = fmgc.flightPlanController;
+	var fpc = nil;
+	if (contains(globals, "fmgc") and fmgc != nil and contains(fmgc, "flightPlanController")) {
+		fpc = fmgc.flightPlanController;
+	}
 	if (fpc != nil and size(fpc.flightplans) > 2 and fpc.flightplans[2] != nil) {
 		var fp = fpc.flightplans[2];
 		var planSize = fp.getPlanSize();
@@ -60,7 +64,7 @@ var _resolveHoldFixLatLon = func(ident) {
 
 var hold = {
 	init : func {
-		me.UPDATE_INTERVAL = 0.001;
+		me.UPDATE_INTERVAL = 0.05;
 		me.loopid = 0;
 		me.timer_started = 0;
 		me.start_time = 0;
@@ -77,10 +81,8 @@ var hold = {
 
 		me.reset();
 	},
-    
-	update : func {
-		logprint(LOG_WARN, "loop is running");
 
+	update : func {
 		var hold_time = getprop(htree ~ "hold-time");
 		if (hold_time == nil) hold_time = 60;
 
@@ -108,12 +110,7 @@ var hold = {
 		var fix = getprop(htree ~ "fix");
 		if (fix == nil) fix = "";
 
-		var brg = getprop("/instrumentation/gps[2]/scratch/mag-bearing-deg");
-		if (brg == nil) brg = hdg;
-
-		var dist = getprop("/instrumentation/gps[2]/scratch/distance-nm");
-		if (dist == nil) dist = 0;
-
+		var brg = hdg;
 		var gs = getprop("/velocities/groundspeed-kt");
 		if (gs == nil) gs = 0;
 
@@ -128,7 +125,7 @@ var hold = {
 		}
 
 		if (fix != "") {
-            var wpCoords = _resolveHoldFixLatLon(fix);
+			var wpCoords = _resolveHoldFixLatLon(fix);
 			if (wpCoords == nil) {
 				return;
 			}
@@ -225,7 +222,8 @@ var hold = {
 				}
 				setprop(htree ~ "entry", entry);
 			} elsif (phase == 7) { ## Fly Entry Phase
-				if (flyto(y, x) == 0) {
+				var reached = flyto(y, x);
+				if (reached == 0) {
 					if ((diff1 <= 110) or (diff2 <= 70)) {
 						entry = 0; ## Direct Entry
 						setprop(htree ~ "phase", 1);
@@ -237,16 +235,16 @@ var hold = {
 						setprop(htree ~ "phase", 7);
 					}
 					setprop(htree ~ "entry", entry);
-				}
-				if (entry == 1) { ## Parallel Entry
-					if (flyto(y, x) == 1)
+				} else {
+					if (entry == 1) { ## Parallel Entry
 						setprop(htree ~ "phase", 8);
-				} else { ## Teardrop (entry 2)
-					if (flyto(y, x) == 1)
+					} else { ## Teardrop (entry 2)
 						setprop(htree ~ "phase", 4);
+					}
 				}
 			} elsif (phase == 1) { ## Fly to Fix
-				if (flyto(y, x) == 0) {
+				var reached = flyto(y, x);
+				if (reached == 0) {
 					if ((diff1 <= 110) or (diff2 <= 70)) {
 						entry = 0; ## Direct Entry
 						setprop(htree ~ "phase", 1);
@@ -258,8 +256,7 @@ var hold = {
 						setprop(htree ~ "phase", 7);
 					}
 					setprop(htree ~ "entry", entry);
-				}
-				if (flyto(y, x) == 1) {
+				} else {
 					setprop(htree ~ "phase", 3);
 				}
 			} elsif (phase == 2) { ## Fly to point 1
@@ -323,31 +320,47 @@ var flyto = func(target_lat, target_lon) {
 	return 0;
 };
 
-var plot_hold = func() {
-	var x = getprop("/autopilot/auto-hold/point[0]/x");
-	var y = getprop("/autopilot/auto-hold/point[0]/y");
-	var x1 = getprop("/autopilot/auto-hold/point[1]/x");
-	var y1 = getprop("/autopilot/auto-hold/point[1]/y");
-	var x2 = getprop("/autopilot/auto-hold/point[2]/x");
-	var y2 = getprop("/autopilot/auto-hold/point[2]/y");
-	var x3 = getprop("/autopilot/auto-hold/point[3]/x");
-	var y3 = getprop("/autopilot/auto-hold/point[3]/y");
-	var x4 = getprop("/autopilot/auto-hold/point[4]/x");
-	var y4 = getprop("/autopilot/auto-hold/point[4]/y");
-	var x5 = getprop("/autopilot/auto-hold/point[5]/x");
-	var y5 = getprop("/autopilot/auto-hold/point[5]/y");
-
-	if (x == nil or y == nil or x1 == nil or y1 == nil or x2 == nil or y2 == nil or x3 == nil or y3 == nil or x4 == nil or y4 == nil or x5 == nil or y5 == nil) {
-		logprint(LOG_WARN, "plot_hold: missing hold point coordinates");
+var plot_hold = func(insert_idx = nil) {
+	var plan = 2;
+	var fpc = nil;
+	if (contains(globals, "fmgc") and fmgc != nil and contains(fmgc, "flightPlanController")) {
+		fpc = fmgc.flightPlanController;
+	}
+	if (fpc == nil or size(fpc.flightplans) <= plan or fpc.flightplans[plan] == nil) {
+		logprint(LOG_WARN, "plot_hold: flightPlanController or main flightplan[2] not available");
 		return;
 	}
 
-	setprop("/autopilot/route-manager/input", "@INSERT-1:" ~ x ~ "," ~ y);
-	setprop("/autopilot/route-manager/input", "@INSERT-1:" ~ x1 ~ "," ~ y1);
-	setprop("/autopilot/route-manager/input", "@INSERT-1:" ~ x2 ~ "," ~ y2);
-	setprop("/autopilot/route-manager/input", "@INSERT-1:" ~ x3 ~ "," ~ y3);
-	setprop("/autopilot/route-manager/input", "@INSERT-1:" ~ x4 ~ "," ~ y4);
-	setprop("/autopilot/route-manager/input", "@INSERT-1:" ~ x5 ~ "," ~ y5);
+	var coords = [
+		["HFIX", getprop("/autopilot/auto-hold/point[0]/y"), getprop("/autopilot/auto-hold/point[0]/x")],
+		["HPT1", getprop("/autopilot/auto-hold/point[1]/y"), getprop("/autopilot/auto-hold/point[1]/x")],
+		["HPT2", getprop("/autopilot/auto-hold/point[2]/y"), getprop("/autopilot/auto-hold/point[2]/x")],
+		["HPT3", getprop("/autopilot/auto-hold/point[3]/y"), getprop("/autopilot/auto-hold/point[3]/x")],
+		["HPT4", getprop("/autopilot/auto-hold/point[4]/y"), getprop("/autopilot/auto-hold/point[4]/x")],
+		["HPT5", getprop("/autopilot/auto-hold/point[5]/y"), getprop("/autopilot/auto-hold/point[5]/x")]
+	];
+
+	var fp = fpc.flightplans[plan];
+	var idx = insert_idx;
+	if (idx == nil or idx < 0 or idx > fp.getPlanSize()) {
+		idx = fp.getPlanSize();
+	}
+
+	foreach (var pt; coords) {
+		var name = pt[0];
+		var lat = pt[1];
+		var lon = pt[2];
+		if (lat == nil or lon == nil) {
+			logprint(LOG_WARN, "plot_hold: missing hold point coordinates");
+			return;
+		}
+		var coord = geo.Coord.new();
+		coord.set_latlon(lat, lon);
+		fp.insertWP(createWP(coord, name, "pseudo"), idx);
+		idx += 1;
+	}
+
+	fpc.flightPlanChanged(plan);
 };
 
 setlistener("sim/signals/fdm-initialized", func {
