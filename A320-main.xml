@@ -4981,6 +4981,7 @@
 			<file>Aircraft/A320-family/Nasal/shake.nas</file>
 			<file>Aircraft/A320-family/Nasal/sounds.nas</file>
 			<file>Aircraft/A320-family/Nasal/view-controller.nas</file>
+			<file>Aircraft/A320-family/Nasal/holding_pattern.nas</file>
 		</core>
 		<acconfig>
 			<file>Aircraft/A320-family/AircraftConfig/acconfig.nas</file>

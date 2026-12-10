@@ -56,6 +56,14 @@ var fplnItem = {
 		}
 	},
 	getSubText: func() {
+		var htree = "/autopilot/hold/";
+		if(getprop(htree ~ "fix") == me.wp.wp_name){
+			var hold_direction = "L";
+			if(getprop(htree ~ "hold-direction") == "Right"){
+				hold_direction = "R";
+			}
+			return " HOLD " ~ hold_direction;
+		} 
 		if (me.wp.wp_parent_name != nil) {
 			return " " ~ me.wp.wp_parent_name;
 		} else {

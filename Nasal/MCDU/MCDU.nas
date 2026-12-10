@@ -813,7 +813,9 @@ var lskbutton = func(btn, i) {
 	} else if (btn == "6") {
 		if (page == "INITA") {
 			initInputA("L6",i);
-		} else if (page == "INITB") {
+		} else if (page == "HOLD"){
+			canvas_mcdu.myHold[i].pushbuttonLeft(6)
+		}else if (page == "INITB") {
 			initInputB("L6",i);
 		} else if (page == "FUELPRED") {
 			fuelPredInput("L6",i);
@@ -1271,7 +1273,9 @@ var rskbutton = func(btn, i) {
 			initInputA("R6",i);
 		} else if (page == "IRSINIT") {
 			initInputIRS("R6",i);
-		} else if (page == "WINDCLB") {
+		} else if (page == "HOLD") {
+			canvas_mcdu.myHold[i].pushbuttonRight(6);
+		}else if (page == "WINDCLB") {
 			canvas_mcdu.myCLBWIND[i].pushButtonRight(6);
 		} else if (page == "WINDCRZ") {
 			canvas_mcdu.myCRZWIND[i].pushButtonRight(6);

@@ -23,6 +23,35 @@ var qty2 = math.round((rand() * 5 ) + 20, 0.1);
 setprop("/engines/engine[0]/oil-qt-actual", qty1);
 setprop("/engines/engine[1]/oil-qt-actual", qty2);
 
+# HOLDING 
+var htree = "/autopilot/hold/";
+
+setprop(htree ~"hold-time", 60);
+setprop(htree ~"hold-direction", "Right");
+setprop(htree ~"hold-radial", 0);
+setprop(htree ~"altitude", 5000);
+setprop(htree ~"active", 0);
+setprop(htree ~"entry", 0); #0 = direct, 1 = parallel, 2 = teardrop
+setprop(htree ~"phase", 0); #0 = define entry, 1 = inbound leg, 2 = outbound turn, 3 = outbound leg, 4 = inbound turn, 5 = fly entry
+setprop(htree ~"entry-phase", 0); #0 = parallel - fly to fix, 1 =  fly parallel, 2 = turn inbound, 3 intercept inbound leg
+setprop(htree ~"fix", "");
+setprop(htree ~"nav-type", "vor");
+setprop("/autopilot/auto-hold/enable-track", 0);
+setprop("/autopilot/auto-hold/track", 0);
+setprop("/autopilot/auto-hold/track-error-deg", 0);
+setprop("/autopilot/auto-hold/point[0]/x", 0);
+setprop("/autopilot/auto-hold/point[0]/y", 0);
+setprop("/autopilot/auto-hold/point[1]/x", 0);
+setprop("/autopilot/auto-hold/point[1]/y", 0);
+setprop("/autopilot/auto-hold/point[2]/x", 0);
+setprop("/autopilot/auto-hold/point[2]/y", 0);
+setprop("/autopilot/auto-hold/point[3]/x", 0);
+setprop("/autopilot/auto-hold/point[3]/y", 0);
+setprop("/autopilot/auto-hold/point[4]/x", 0);
+setprop("/autopilot/auto-hold/point[4]/y", 0);
+setprop("/autopilot/auto-hold/point[5]/x", 0);
+setprop("/autopilot/auto-hold/point[5]/y", 0);
+
 # Aircraft Visual
 var beacon = aircraft.light.new("/sim/model/lights/beacon", [0.1, 1], "/controls/lighting/beacon");
 var strobe = aircraft.light.new("/sim/model/lights/strobe", [0.05, 0.06, 0.05, 1], "/controls/lighting/strobe");
