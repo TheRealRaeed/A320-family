@@ -68,6 +68,8 @@ var hold = {
 		me.loopid = 0;
 		me.timer_started = 0;
 		me.start_time = 0;
+		me.last_plot_sig = "";
+		me.was_active = 0;
 
 		setprop(htree ~ "track-magnetic-deg", 0);
 		setprop(htree ~ "corrected-hold-time", 60);
@@ -118,11 +120,24 @@ var hold = {
 		if (count == nil) count = 0;
 
 		if (active != 1) {
+			if (me.was_active == 1) {
+				me.was_active = 0;
+				me.last_plot_sig = "";
+				var fpc = nil;
+				if (contains(globals, "fmgc") and fmgc != nil and contains(fmgc, "flightPlanController")) {
+					fpc = fmgc.flightPlanController;
+				}
+				if (fpc != nil and size(fpc.flightplans) > 2 and fpc.flightplans[2] != nil) {
+					_clearHoldWPs(fpc.flightplans[2]);
+					fpc.flightPlanChanged(2);
+				}
+			}
 			setprop("/autopilot/auto-hold/enable-track", 0);
 			setprop(htree ~ "count", 0);
 			setprop(htree ~ "phase", 0);
 			return;
 		}
+		me.was_active = 1;
 
 		if (fix != "") {
 			var wpCoords = _resolveHoldFixLatLon(fix);
@@ -202,6 +217,15 @@ var hold = {
 			setprop("/autopilot/auto-hold/point[4]/y", y4);
 			setprop("/autopilot/auto-hold/point[5]/x", x5);
 			setprop("/autopilot/auto-hold/point[5]/y", y5);
+
+			# Quantize groundspeed/geometry to avoid re-plotting on tiny speed jitter
+			var gs_bucket = math.round(gs / 5) * 5;
+			var sig = sprintf("%s|%s|%.1f|%.1f|%d|%d",
+				fix, hold_direction, hold_radial, hold_time, hold_altitude, gs_bucket);
+			if (sig != me.last_plot_sig) {
+				me.last_plot_sig = sig;
+				plot_hold();
+			}
 
 			var diff1 = _wrap360(hold_radial - brg);
 			var diff2 = _wrap360(brg - hold_radial);
@@ -299,25 +323,23 @@ var hold = {
 		settimer(func { me._loop_(id); }, me.UPDATE_INTERVAL);
 	}
 };
-
-var flyto = func(target_lat, target_lon) {
-	var pos_lat = getprop("/position/latitude-deg");
-	var pos_lon = getprop("/position/longitude-deg");
-	if (pos_lat == nil or pos_lon == nil or target_lat == nil or target_lon == nil) {
-		return 0;
-	}
-
-	var track_deg = _wrap360(90 - (57.2957795 * math.atan2(target_lat - pos_lat, target_lon - pos_lon)));
-
-	setprop("/autopilot/auto-hold/track-error-deg", 0);
-	setprop("/autopilot/auto-hold/track", track_deg);
-	setprop("/autopilot/auto-hold/enable-track", 1);
-
-	if ((pos_lat <= target_lat + 0.0167) and (pos_lat >= target_lat - 0.0167) and (pos_lon <= target_lon + 0.0167) and (pos_lon >= target_lon - 0.0167)) {
-		setprop("/autopilot/auto-hold/enable-track", 0);
-		return 1;
+var _isHoldWPName = func(name) {
+	if (name == nil or name == "") return 0;
+	if (name == "HFIX") return 1;
+	for (var i = 1; i <= 5; i += 1) {
+		if (name == ("HPT" ~ i)) return 1;
 	}
 	return 0;
+};
+
+var _clearHoldWPs = func(fp) {
+	var n = fp.getPlanSize();
+	for (var i = n - 1; i >= 0; i -= 1) {
+		var wp = fp.getWP(i);
+		if (wp != nil and _isHoldWPName(wp.wp_name)) {
+			fp.deleteWP(i);
+		}
+	}
 };
 
 var plot_hold = func(insert_idx = nil) {
@@ -340,23 +362,25 @@ var plot_hold = func(insert_idx = nil) {
 		["HPT5", getprop("/autopilot/auto-hold/point[5]/y"), getprop("/autopilot/auto-hold/point[5]/x")]
 	];
 
+	foreach (var pt; coords) {
+		if (pt[1] == nil or pt[2] == nil) {
+			logprint(LOG_WARN, "plot_hold: missing hold point coordinates");
+			return;
+		}
+	}
+
 	var fp = fpc.flightplans[plan];
+	_clearHoldWPs(fp);
+
 	var idx = insert_idx;
 	if (idx == nil or idx < 0 or idx > fp.getPlanSize()) {
 		idx = fp.getPlanSize();
 	}
 
 	foreach (var pt; coords) {
-		var name = pt[0];
-		var lat = pt[1];
-		var lon = pt[2];
-		if (lat == nil or lon == nil) {
-			logprint(LOG_WARN, "plot_hold: missing hold point coordinates");
-			return;
-		}
 		var coord = geo.Coord.new();
-		coord.set_latlon(lat, lon);
-		fp.insertWP(createWP(coord, name, "pseudo"), idx);
+		coord.set_latlon(pt[1], pt[2]);
+		fp.insertWP(createWP(coord, pt[0], "pseudo"), idx);
 		idx += 1;
 	}
 

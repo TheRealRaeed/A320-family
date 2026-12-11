@@ -105,6 +105,7 @@ var holdPage = {
 		me.titleColour = "wht";
 		me.arrowsMatrix = [[0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0]];
 		me.arrowsColour = [["ack", "ack", "ack", "ack", "ack", "wht"], ["blu", "blu", "ack", "ack", "ack", "ack"]];
+		return
 		me.updateTmpy();
 		if (getprop("/autopilot/hold/active") == 1) {
 			me.R1 = ["COMPUTED ", nil, "wht"];
